@@ -1,0 +1,47 @@
+name: iOS CI
+on: [push, pull_request]
+
+jobs:
+  build-and-upload:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.2
+      - name: Install fastlane
+        run: gem install fastlane
+      - name: Build IPA
+        run: |
+          xcodebuild \
+            -scheme "PerachAR" \
+            -archivePath ${{ runner.temp }}/PerachAR.xcarchive archive
+          xcodebuild \
+            -exportArchive \
+            -archivePath ${{ runner.temp }}/PerachAR.xcarchive \
+            -exportOptionsPlist ExportOptions.plist \
+            -exportPath ${{ runner.temp }}
+      - name: Upload to App Store Connect
+        env:
+          ASC_ISSUER_ID: $84914f4f-5142-40f9-9cf6-940be57b9bb2
+          ASC_KEY_ID:    $4W5JG53GMQ
+          ASC_KEY_P8:    $MIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQguCLuqgi/SxkyuZeg
+                          lDBza2ggshRQDobvL1ZO+Oe8VQygCgYIKoZIzj0DAQehRANCAAQBV45jO5DLHbyL
+                          YIwo+e5mDoMa+QjJczJAvAvDEu8M2ujHVke2hSNQZbQmoKKcoG8sRR4vOF9FjYMx
+                          ZGAaMnD9
+
+        run: |
+          fastlane deliver \
+            --ipa ${{ runner.temp }}/PerachAR.ipa \
+            --app_identifier com.example.app \
+            --api_key_path /tmp/asc_key.json
+      - name: Create API key JSON
+        run: |
+          cat <<EOF > /tmp/asc_key.json
+          {
+            "key_id": "${ASC_KEY_ID}",
+            "issuer_id": "${ASC_ISSUER_ID}",
+            "key": "${ASC_KEY_P8}"
+          }
+          EOF
